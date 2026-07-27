@@ -1,3 +1,4 @@
+import { pageCount } from "@/lib/pagination";
 import Link from "next/link";
 
 export function Pagination({
@@ -13,7 +14,7 @@ export function Pagination({
   basePath: string; // e.g. "/page" or "/search"
   query?: string; // extra query string without leading ?
 }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pages = pageCount(total, pageSize);
   if (pages <= 1) return null;
   const mk = (p: number) => {
     if (basePath === "/page") return p <= 1 ? `/` : `/page/${p}`;

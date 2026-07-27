@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getTagBySlug, listMedia, PAGE_SIZE } from "@/lib/queries";
 import { toClientCard } from "@/lib/serialize";
 import { getCurrentUser, canParticipate } from "@/lib/session";
-import { normalizePage } from "@/lib/pagination";
+import { normalizePage, pageCount } from "@/lib/pagination";
 import { MediaGrid } from "@/components/MediaGrid";
 import { RssBar } from "@/components/RssBar";
 import { Pagination } from "@/components/Pagination";
@@ -72,6 +72,7 @@ export default async function TagPage({
     userId: user?.id ?? null,
     includeMembersOnly: tag.membersOnly, // member viewing a gated tag → show it
   });
+  if (page > pageCount(total, PAGE_SIZE)) notFound();
 
   return (
     <div className="container" style={{ paddingTop: 24 }}>
