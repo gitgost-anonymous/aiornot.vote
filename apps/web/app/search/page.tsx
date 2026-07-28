@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { listMedia, PAGE_SIZE, type ListSort } from "@/lib/queries";
 import { toClientCard } from "@/lib/serialize";
 import { getCurrentUser, canParticipate } from "@/lib/session";
-import { normalizePage } from "@/lib/pagination";
+import { normalizePage, pageCount } from "@/lib/pagination";
+import { notFound } from "next/navigation";
 import { searchFeedParams } from "@/lib/search-feed";
 import { MediaGrid } from "@/components/MediaGrid";
 import { RssBar } from "@/components/RssBar";
@@ -43,6 +44,7 @@ export default async function SearchPage({
     page,
     userId: user?.id ?? null,
   });
+  if (page > pageCount(total, PAGE_SIZE)) notFound();
 
   const baseQuery = new URLSearchParams();
   if (q) baseQuery.set("q", q);

@@ -130,7 +130,7 @@ export async function castGuess(
   }
 
   // First vote wins even under a race: DO NOTHING on the unique (media,user) key.
-  await sqlClient.execute({
+  const inserted = await sqlClient.execute({
     sql: `INSERT INTO guesses (id, media_id, user_id, guess, is_correct, is_scored, ip_hash, user_agent_hash)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(media_id, user_id) DO NOTHING`,
@@ -143,14 +143,17 @@ export async function castGuess(
     sql: "SELECT guess, is_correct, is_scored FROM guesses WHERE media_id = ? AND user_id = ? LIMIT 1",
     args: [mediaId, userId],
   });
-  const s = stored.rows[0]!;
+  const s = stored.rows[0];
+  if (!s) return { ok: false, error: "Could not record guess.", code: 500 };
 
+  const isNewVote = inserted.rowsAffected > 0;
   const stats = await recomputeMediaStats(mediaId, truthLabel);
   await recomputeUserStats(userId);
 
-  // If this correct guess pushed the streak onto a milestone, grant the reward.
+  // Only the request that actually inserted may grant streak milestones.
+  // Otherwise concurrent first-votes double-award hints/scans/verdicts.
   let earned: Milestone | null = null;
-  if (Number(s.is_scored) === 1 && Number(s.is_correct) === 1) {
+  if (isNewVote && Number(s.is_scored) === 1 && Number(s.is_correct) === 1) {
     const us = await sqlClient.execute({ sql: "SELECT current_streak FROM user_stats WHERE user_id = ? LIMIT 1", args: [userId] });
     earned = await awardMilestones(userId, Number(us.rows[0]?.current_streak ?? 0));
   }
@@ -162,7 +165,7 @@ export async function castGuess(
     isCorrect: s.is_correct == null ? null : Number(s.is_correct) === 1,
     truthLabel,
     revealTruth: truthLabel !== "unknown",
-    alreadyVoted: false,
+    alreadyVoted: !isNewVote,
     earned,
     stats,
   };
